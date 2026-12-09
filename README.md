@@ -1,77 +1,62 @@
-# TITLE OF PROJECT HERE
+# Spatial Analysis of Flood Vulnerability in the Texas Gulf Coast
 
-The purpose of this script is to download HAND data and process it into four categories to be imported into ArcGIS Pro
+The purpose of this script is to download HAND data and process it into four categories to be imported into ArcGIS Pro.
 
 ## Data source
 
-TALK ABOUT WHERE THE HAND RASTERS COME FROM HERE
+HAND rasters are from https://web.corral.tacc.utexas.edu/nfiedata/pin2flood/texas/prod/
 
-TALK ABOUT WHICH FILE IS USED FROM EACH ZIP HERE
+A HUC 8 is a watershed, with each watershed comes a zip and a txt file. 
 
-TALK ABOUT THE STUDY AREA SHAPEFILE HERE
+## Libraries Installed
 
-## Requirements
-
-LIST THE PACKAGES NEEDED HERE
-
-```bash
-PUT THE INSTALL COMMAND HERE
-```
+numpy, geopandas, rasterio, remotezip
 
 ## Configuration
 
 TALK ABOUT THE SETTINGS SOMEONE CAN CHANGE HERE
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `huc8s` |  |  |
-| `breaks` |  |  |
-| `INVERT` |  |  |
-| `STRIP` |  |  |
-| `HANDFOLDER` |  |  |
-| `OUT` |  |  |
+| Variable |  Purpose |
+|---|---|
+| `huc8s` | These are the watersheds that will be processed |
+| `breaks` | These are the cutoffs for HAND classifications, which are 1 2 and 4 |
+| `INVERT` | Flips scores |
+| `STRIP` | Makes reading of imported raster files easier by breaking them up into chunks |
+| `HANDFOLDER` | Temporarily holds files |
+| `OUT` | Holds rasters after they have been scored |
 
 ## Scoring
 
-TALK ABOUT HOW HAND VALUES ARE TURNED INTO SCORES HERE
+Each pixel is classified into one of four classes 
 
 | HAND (m) | Class | Score (`INVERT=False`) | Score (`INVERT=True`) |
 |---|---|---|---|
-|  |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
+| Less than 1 | 0 | 0 | 1 |
+| 1 to less than 2 | 1 | 0.33 | 0.67 |
+| 2 to less than 4 | 2 | 0.67 | 0.33 |
+| Over 4 | 3 | 1 | 0 |
 
-TALK ABOUT WHAT HAPPENS TO NODATA AND OUTSIDE-STUDY-AREA PIXELS HERE
+Pixels that have bad data or are outside of the study area are given values of -9999
 
 ## How it works
 
-1. DESCRIBE STEP HERE
-2. DESCRIBE STEP HERE
-3. DESCRIBE STEP HERE
-4. ADD MORE STEPS AS NEEDED
+1. Skip HUC if it's already been processed
+2. Extract HAND raster from website
+3. Only read data falling within study area
+4. Write raster in strips
+5. Store final file and remove temporary one
 
 ## Output
 
-TALK ABOUT THE OUTPUT FILES AND THEIR FORMAT HERE
+Each HUC produces it's own scored raster
 
 ## Usage
 
-TALK ABOUT HOW TO RUN THE SCRIPT HERE
-
-```bash
-PUT THE RUN COMMAND HERE
-```
-
-TALK ABOUT RERUNNING AND FAILED TILES HERE
-
-## Script
-
-TALK ABOUT HOW THE SCRIPT IS ORGANIZED HERE
+My script was made in PyCharm and ran there.
 
 ### Imports
 
-TALK ABOUT THE LIBRARIES AND WHAT EACH IS USED FOR HERE
+Below are libraries that were imported to read the zip files and process the rasters into new ones
 
 ```python
 import re, pathlib, numpy as np, geopandas as gpd, rasterio
@@ -81,9 +66,8 @@ from rasterio.features import geometry_mask, geometry_window
 from remotezip import RemoteZip
 ```
 
-### Source URL and folders
-
-TALK ABOUT THE URL AND THE INPUT/OUTPUT FOLDERS HERE
+### URL: https://web.corral.tacc.utexas.edu/nfiedata/pin2flood/texas/prod/
+That website contains TIFF files for the Hydrologic Unit Code (HUC) 8, which are areas of land defined by subbasins.
 
 ```python
 URL = "https://web.corral.tacc.utexas.edu/nfiedata/pin2flood/texas/prod" # url for hand stuff
@@ -93,9 +77,9 @@ HANDFOLDER.mkdir(exist_ok=True)
 OUT.mkdir(exist_ok=True) # helps
 ```
 
-### HUC8 codes
+### HUC8 codes and study area
 
-TALK ABOUT WHICH WATERSHEDS ARE INCLUDED AND WHY HERE
+Using the National Watershed Boundary Database (WBD) in ArcGIS Pro, codes of those HUC 8s to be used are ones that are included within the study area.
 
 ```python
 huc8s = [ # huc8 codes to download files
@@ -112,19 +96,12 @@ huc8s = [ # huc8 codes to download files
     "12110206", "12110207", "12110208", "13080001", "13080002", "13080003", "13090001", "13090002",
 ]
 print(len(huc8s), "tiles")
-```
-
-### Study area
-
-TALK ABOUT THE STUDY AREA SHAPEFILE HERE
-
-```python
 study_area = gpd.read_file("Gulf_Coastal_Plains.shp") # this is the study area, hand pixels kept only if in here
 ```
 
-### HAND cutoffs and settings
+### HAND cutoffs
 
-TALK ABOUT THE CUTOFFS, INVERT, AND STRIP SIZE HERE
+In a research meeting we agreed to have the following cutoffs for hand to put them into four classes.
 
 ```python
 # HAND cutoffs per our research meeting
@@ -134,9 +111,9 @@ nmax = len(breaks)
 STRIP = 2048 # process raster in chunks so pc doesn't implode
 ```
 
-### Skip tiles already processed
+### Downloading
 
-TALK ABOUT HOW FINISHED TILES ARE SKIPPED AND THE PARTIAL FILE HERE
+If a HUC has been processed it is skipped so it does not need to be made again. To run this script I left my computer on overnight and turned sleeping off so it wouldn't stop. I should've added a timer to see how long it took to complete.
 
 ```python
 def process(h8):   # if already processed a hud don't have to rerun
@@ -146,13 +123,8 @@ def process(h8):   # if already processed a hud don't have to rerun
         return
     temp = OUT / (h8 + "_score.partial.tif") # raster here while it's being processed
     hand_file = None
-```
 
-### Download HAND raster
 
-TALK ABOUT HOW THE HAND FILE IS PULLED FROM THE ZIP HERE
-
-```python
     try: # download hands
         with RemoteZip(URL + "/" + h8 + ".zip") as z:
             for f in z.infolist():
@@ -162,9 +134,9 @@ TALK ABOUT HOW THE HAND FILE IS PULLED FROM THE ZIP HERE
                     break #leave loop after file found
 ```
 
-### Window around study area
+### Clipping
 
-TALK ABOUT READING ONLY THE PART OF THE RASTER INSIDE THE STUDY AREA HERE
+One HAND TIFF is downloaded per file. The file is clipped to the study area after matching coordinates, a window is created of the study area within the raster and data is updated within that window.
 
 ```python
         with rasterio.open(hand_file) as sourceraster:
@@ -180,13 +152,7 @@ TALK ABOUT READING ONLY THE PART OF THE RASTER INSIDE THE STUDY AREA HERE
             width = int(np.ceil(geowindow.width))
             height = min(height, sourceraster.height - row) # stay within bounds
             width = min(width, sourceraster.width - col)
-```
 
-### New raster settings
-
-TALK ABOUT THE OUTPUT RASTER PROFILE HERE
-
-```python
             prof = sourceraster.profile.copy()# new raster
             prof.update(width=width,
                         height=height,
@@ -200,9 +166,9 @@ TALK ABOUT THE OUTPUT RASTER PROFILE HERE
                         blockysize=512)
 ```
 
-### Process in strips and mask to study area
+### Removing pixels and reclassifying
 
-TALK ABOUT READING IN CHUNKS AND MASKING PIXELS OUTSIDE THE STUDY AREA HERE
+HAND files were processed in strips, pixels outside of the study area were not taken into account when binning into 4 classes.
 
 ```python
             with rasterio.open(temp, "w", **prof) as end:
@@ -213,45 +179,27 @@ TALK ABOUT READING IN CHUNKS AND MASKING PIXELS OUTSIDE THE STUDY AREA HERE
 
                     # only count pixel if within study area
                     inside = ~geometry_mask(shapes, out_shape=rasarray.shape, transform=sourceraster.window_transform(win))
-```
-
-### Remove bad pixels
-
-TALK ABOUT WHICH PIXELS ARE THROWN OUT HERE
-
-```python
                     # remove pixels with hand value that doesn't work
                     bad = np.isnan(rasarray)
                     if sourceraster.nodata is not None:
                         bad[rasarray == sourceraster.nodata] = True
                     bad[~inside] = True
-```
 
-### Score HAND values
 
-TALK ABOUT HOW THE SCORES ARE CALCULATED AND WRITTEN HERE
-
-```python
                     #score hand values per meeting cutoffs
                     score = np.digitize(rasarray, breaks) / nmax # score
                     if INVERT == True:
                         score = 1 - score
                     score[bad] = -9999
                     end.write(score.astype("float32"), 1, window=Window(0, r, width, rows))
-```
 
-### Finalize output
-
-TALK ABOUT WHY THE PARTIAL FILE IS RENAMED AT THE END HERE
-
-```python
         temp.replace(dest) # don't leave out incomplete files it'll screw you over
         print("finished " + h8)
 ```
 
-### Delete original download
+### Deleting the original
 
-TALK ABOUT CLEANING UP THE DOWNLOADED RASTER HERE
+Original TIFF files were deleted as they were no longer required.
 
 ```python
     # delete original downloaded
@@ -260,9 +208,9 @@ TALK ABOUT CLEANING UP THE DOWNLOADED RASTER HERE
             hand_file.unlink()
 ```
 
-### Run all tiles
+### Processing and failed tiles
 
-TALK ABOUT THE MAIN LOOP AND ERROR HANDLING HERE
+Script designed to not need to be rerun after processing a HUC TIFF, it keeps track of errors and if they need to be rerun the rest of the HUCs that have been processed won't need to.
 
 ```python
 failed = []
@@ -276,13 +224,8 @@ for h8 in huc8s:
         print(h8 + " error")
         failed.append(h8)
     n += 1
-```
 
-### Report failed tiles
 
-TALK ABOUT THE FINAL SUMMARY HERE
-
-```python
 endresult = 0
 print("Script finished")
 if len(failed) > 0:
