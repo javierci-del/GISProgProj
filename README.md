@@ -1,6 +1,6 @@
 # TITLE OF PROJECT HERE
 
-TALK ABOUT WHAT THE SCRIPT DOES AND WHY HERE
+The purpose of this script is to download HAND data and process it into four categories to be imported into ArcGIS Pro
 
 ## Data source
 
